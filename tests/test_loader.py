@@ -46,9 +46,20 @@ def test_bad_files_give_friendly_errors(data: bytes, name: str, msg: str) -> Non
 
 def test_limits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(loader, "MAX_BYTES", 10)
-    with pytest.raises(LoadError, match="20 MB"):
+    with pytest.raises(LoadError, match="The limit is"):
         load_bytes(b"a,b\n1,2\n3,4\n", "x.csv")
     monkeypatch.setattr(loader, "MAX_BYTES", 10**6)
     monkeypatch.setattr(loader, "MAX_ROWS", 2)
     with pytest.raises(LoadError, match="rows"):
         load_bytes(b"a\n1\n2\n3\n", "x.csv")
+
+
+NL = bytes([10])
+
+
+def test_public_mode_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert loader.limits() == (20 * 1024 * 1024, 200_000)
+    monkeypatch.setenv("DEMO_PUBLIC", "1")
+    assert loader.limits() == (5 * 1024 * 1024, 50_000)
+    with pytest.raises(LoadError, match="5 MB"):
+        load_bytes(b"a" + NL + (b"1" + NL) * (3 * 1024 * 1024), "x.csv")

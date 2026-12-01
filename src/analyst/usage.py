@@ -16,6 +16,11 @@ def env_int(name: str, default: int) -> int:
         return default
 
 
+def is_public() -> bool:
+    """True when DEMO_PUBLIC is set to 1/true/yes (shared public demo: stricter limits)."""
+    return os.environ.get("DEMO_PUBLIC", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 class DailyLimit:
     """Counts AI questions per calendar day (server time). Thread safe.
 

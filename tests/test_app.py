@@ -162,3 +162,14 @@ def test_insights_tab_with_fake_ai(monkeypatch: pytest.MonkeyPatch) -> None:
     out = texts(at)
     assert "Revenue grows steadily" in out and "Linked finding T1" in out
     assert "Grounding check passed" in out and "Written by: fake." in out
+
+
+def test_public_mode_notices(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEMO_PUBLIC", "1")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    at = run_app("Retail sales (synthetic)")
+    check_ok(at)
+    warnings = " ".join(w.value for w in at.warning)
+    assert "do not upload private or sensitive data" in warnings
+    assert "synthetic sample data" in warnings
+    assert "Demo mode: no AI key is configured" in texts(at)

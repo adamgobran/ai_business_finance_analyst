@@ -1,7 +1,21 @@
 [project]
 name = "analyst"
 version = "0.1.0"
+description = "Upload business data and get verified KPIs, trends, anomalies, forecasts and plain-English answers. Python and SQL compute every number; the AI never does."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Adam Gobran" }]
 requires-python = ">=3.11"
+keywords = ["analytics", "streamlit", "duckdb", "text-to-sql", "forecasting"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Information Technology",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+
+[project.urls]
+Repository = "https://github.com/adamgobran/ai_business_finance_analyst"
 
 [tool.ruff]
 line-length = 100

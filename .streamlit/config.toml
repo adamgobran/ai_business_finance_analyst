@@ -1,2 +1,14 @@
 [server]
-maxUploadSize = 20
+maxUploadSize = 20          # MB. In DEMO_PUBLIC mode the app lowers this to 5 MB itself.
+headless = true
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#1f6feb"
+
+[client]
+toolbarMode = "minimal"

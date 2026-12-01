@@ -7,8 +7,12 @@ from pathlib import Path
 
 import pandas as pd
 
+from analyst.usage import is_public
+
 MAX_BYTES = 20 * 1024 * 1024
 MAX_ROWS = 200_000
+PUBLIC_MAX_BYTES = 5 * 1024 * 1024  # DEMO_PUBLIC mode
+PUBLIC_MAX_ROWS = 50_000
 CSV_EXT = {".csv", ".txt", ".tsv"}
 EXCEL_EXT = {".xlsx", ".xlsm"}
 ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")  # latin-1 never fails, so it is the last resort
@@ -30,6 +34,11 @@ class LoadResult:
     delimiter: str | None = None
 
 
+def limits() -> tuple[int, int]:
+    """(max bytes, max rows): stricter when DEMO_PUBLIC is on."""
+    return (PUBLIC_MAX_BYTES, PUBLIC_MAX_ROWS) if is_public() else (MAX_BYTES, MAX_ROWS)
+
+
 def load_path(path: str | Path, sheet: str | None = None) -> LoadResult:
     """Load a file from disk."""
     path = Path(path)
@@ -38,8 +47,10 @@ def load_path(path: str | Path, sheet: str | None = None) -> LoadResult:
 
 def load_bytes(data: bytes, filename: str, sheet: str | None = None) -> LoadResult:
     """Load CSV or Excel content. Raises LoadError with a friendly message."""
-    if len(data) > MAX_BYTES:
-        raise LoadError(f"File is {len(data) / 1e6:.1f} MB. The limit is 20 MB.")
+    max_bytes, max_rows = limits()
+    if len(data) > max_bytes:
+        raise LoadError(f"File is {len(data) / 1e6:.1f} MB. "
+                        f"The limit is {max_bytes / 1024 / 1024:g} MB.")
     if not data.strip():
         raise LoadError("The file is empty.")
     ext = Path(filename).suffix.lower()
@@ -49,8 +60,8 @@ def load_bytes(data: bytes, filename: str, sheet: str | None = None) -> LoadResu
         result = _load_excel(data, filename, sheet)
     else:
         raise LoadError(f"Unsupported file type '{ext}'. Please upload a CSV or .xlsx file.")
-    if len(result.df) > MAX_ROWS:
-        raise LoadError(f"The file has more than {MAX_ROWS:,} rows, the limit for this demo.")
+    if len(result.df) > max_rows:
+        raise LoadError(f"The file has more than {max_rows:,} rows, the limit for this demo.")
     if result.df.empty or len(result.df.columns) == 0:
         raise LoadError("No data rows were found in the file.")
     return result
@@ -89,7 +100,7 @@ def _load_csv(data: bytes, filename: str) -> LoadResult:
     sep = _sniff_delimiter(text)
     try:
         # All cells as text: cleaning decides number formats (1.234,56 vs 1,234.56) per column.
-        df = pd.read_csv(io.StringIO(text), sep=sep, nrows=MAX_ROWS + 1, dtype=str)
+        df = pd.read_csv(io.StringIO(text), sep=sep, nrows=limits()[1] + 1, dtype=str)
     except (pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
         raise LoadError(f"Could not read this CSV file: {exc}") from exc
     return LoadResult(df, filename, encoding=enc, delimiter=sep)
@@ -105,5 +116,5 @@ def _load_excel(data: bytes, filename: str, sheet: str | None) -> LoadResult:
     chosen = sheet if sheet is not None else sheets[0]
     if chosen not in sheets:
         raise LoadError(f"Sheet '{chosen}' not found. Available: {', '.join(sheets)}")
-    df = pd.read_excel(book, sheet_name=chosen, nrows=MAX_ROWS + 1)
+    df = pd.read_excel(book, sheet_name=chosen, nrows=limits()[1] + 1)
     return LoadResult(df, filename, sheets=sheets, sheet=chosen)
