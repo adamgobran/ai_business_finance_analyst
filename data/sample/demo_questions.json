@@ -1,0 +1,62 @@
+{
+  "retail_sales.csv": [
+    {
+      "question": "What is the total revenue?",
+      "sql": "SELECT SUM(\"revenue\") AS total_revenue FROM data"
+    },
+    {
+      "question": "What is the total revenue by region?",
+      "sql": "SELECT \"region\", SUM(\"revenue\") AS total_revenue FROM data GROUP BY \"region\" ORDER BY total_revenue DESC"
+    },
+    {
+      "question": "Which category has the highest total revenue?",
+      "sql": "SELECT \"category\", SUM(\"revenue\") AS total_revenue FROM data GROUP BY \"category\" ORDER BY total_revenue DESC LIMIT 1"
+    },
+    {
+      "question": "Which month had the highest total revenue?",
+      "sql": "SELECT date_trunc('month', \"order_date\") AS month, SUM(\"revenue\") AS revenue FROM data GROUP BY 1 ORDER BY revenue DESC LIMIT 1"
+    },
+    {
+      "question": "What are the top 3 products by total revenue?",
+      "sql": "SELECT \"product\", SUM(\"revenue\") AS total_revenue FROM data GROUP BY \"product\" ORDER BY total_revenue DESC LIMIT 3"
+    },
+    {
+      "question": "What is the overall gross margin percentage?",
+      "sql": "SELECT 100.0 * (SUM(\"revenue\") - SUM(\"cost\")) / SUM(\"revenue\") AS gross_margin_pct FROM data"
+    },
+    {
+      "question": "Which product sold the most units?",
+      "sql": "SELECT \"product\", SUM(\"quantity\") AS units FROM data GROUP BY \"product\" ORDER BY units DESC LIMIT 1"
+    }
+  ],
+  "saas_subscriptions.csv": [
+    {
+      "question": "What is the total MRR?",
+      "sql": "SELECT SUM(\"mrr\") AS total_mrr FROM data"
+    },
+    {
+      "question": "What is the total MRR by plan?",
+      "sql": "SELECT \"plan\", SUM(\"mrr\") AS total_mrr FROM data GROUP BY \"plan\" ORDER BY total_mrr DESC"
+    },
+    {
+      "question": "What percentage of customers churned?",
+      "sql": "SELECT 100.0 * AVG(CAST(\"churned\" AS DOUBLE)) AS churn_pct FROM data"
+    },
+    {
+      "question": "What is the churn rate for each plan?",
+      "sql": "SELECT \"plan\", 100.0 * AVG(CAST(\"churned\" AS DOUBLE)) AS churn_pct FROM data GROUP BY \"plan\" ORDER BY churn_pct DESC"
+    },
+    {
+      "question": "How many customers are there in each country?",
+      "sql": "SELECT \"country\", COUNT(*) AS customers FROM data GROUP BY \"country\" ORDER BY customers DESC"
+    },
+    {
+      "question": "Which month had the most signups?",
+      "sql": "SELECT date_trunc('month', \"signup_date\") AS month, COUNT(*) AS signups FROM data GROUP BY 1 ORDER BY signups DESC LIMIT 1"
+    },
+    {
+      "question": "How many customers signed up in 2024?",
+      "sql": "SELECT COUNT(*) AS signups FROM data WHERE year(\"signup_date\") = 2024"
+    }
+  ]
+}

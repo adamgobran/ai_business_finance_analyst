@@ -27,6 +27,11 @@ class DataStore:
         # Empty temp_directory: nothing spills to disk, so memory_limit is a hard cap.
         self.con = duckdb.connect(":memory:", config={"memory_limit": memory_limit,
                                                       "temp_directory": ""})
+        # DuckDB 2.0.1 gives wrong EXTRACT() results on large TIMESTAMP_NS columns, so dates are
+        # stored as standard TIMESTAMP (microseconds; no loss for business dates).
+        ns = [c for c in df.columns if str(df[c].dtype) == "datetime64[ns]"]
+        if ns:
+            df = df.astype({c: "datetime64[us]" for c in ns})
         self.con.register("_incoming", df)
         self.con.execute(f"CREATE TABLE {TABLE} AS SELECT * FROM _incoming")
         self.con.unregister("_incoming")

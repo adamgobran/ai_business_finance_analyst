@@ -94,3 +94,58 @@ Every query passes the SQL guard (one read-only `SELECT` or `WITH ... SELECT`, k
 columns, allowed functions, row limit of 1,000). DuckDB runs it with no file or network access,
 a 256 MB memory limit and a 10 second timeout; a query that breaks a limit is stopped with a
 plain-English message.
+
+## Questions in plain English ("Ask your data")
+**Why the LLM never calculates.** Language models can misread, round or invent numbers. So
+the model only writes a query; DuckDB computes the answer; the model then only puts that
+verified answer into words, and code checks the words.
+
+**Steps.**
+1. **Schema.** The model gets a compact JSON description: table `data`, each column's name,
+   type and role, and for category columns (dimension or flag) up to 15 distinct values, each
+   cut to 40 characters. No rows are sent.
+2. **SQL.** The model must reply with JSON only: `{"sql": "SELECT ..."}`, or
+   `{"unanswerable": "reason"}` when the columns cannot answer the question. The question is
+   sent JSON-encoded, and the instructions say that text inside the data or the question is
+   never an instruction (prompt-injection defence).
+3. **Validation and run.** The query passes the SQL guard and runs with the timeout and row
+   limit (see Query safety). If the reply is not valid JSON, fails the guard, or fails in
+   DuckDB, the error is sent back to the model **once**. A second failure stops with a friendly
+   message. Even a malicious query cannot run: the guard and DuckDB settings reject it.
+4. **Explanation.** The model gets only the question, the SQL and the result table (first 30
+   rows and 10 columns) and writes at most 3 sentences.
+5. **Grounding check (code).** Every number in the explanation must be:
+   - in the result table (or the question, the SQL, or the row count), after correct rounding
+     to the decimals it is written with (`1,234,567.89` may be written `1.2 million` or
+     `1,234,568`, but not `1,234,567`);
+   - or, for percentages only, a value x 100, a ratio or a change between two values of the
+     same column, or a value's share of its column total;
+   - dates written as `YYYY-MM-DD` must be in the table, and years, months and days of those
+     dates are allowed as plain numbers.
+   If any number fails, the AI text is discarded and a summary written by code from the result
+   table is shown, with a notice naming the unsupported numbers.
+6. The UI shows the explanation, the result table, a chart when the result has a label or date
+   column and one number column, and an expander with the exact SQL that ran, the grounding
+   status and which provider answered.
+
+**Limits of the grounding check.** It checks numbers, not words: "revenue fell" when it rose
+passes if the numbers are right. Percentages are matched against all value pairs in a column,
+so with many values a wrong percentage can match by chance. Numbers written as words ("three")
+are not checked. It cannot tell if the query answered a different question than the one asked;
+that is why the SQL is always shown and why accuracy is measured (`docs/evaluation.md`).
+
+**Cost and abuse controls.** Questions up to 300 characters; 15 AI questions per session
+(`QUESTIONS_PER_SESSION`); a daily limit for the whole app (`DAILY_QUESTION_LIMIT`, default
+200, counted per app process and reset at restart); identical questions on the same data are
+answered from a cache. When there is no key or a limit or the provider's rate limit is hit,
+the app runs in **demo mode**: preset questions with pre-validated SQL
+(`data/sample/demo_questions.json`, tested against the pandas answers) and a summary written by
+code.
+
+## Insights
+Input: the verified findings only (up to 8 checked KPIs, the trend, up to 5 anomalies, the
+forecast result), each with an id (K1, T1, A1, F1) and its template text. The model returns a
+2 to 4 sentence summary and 3 to 5 recommendations, each tied to a finding id. Replies with
+unknown ids, fewer than 3 recommendations, invalid JSON, or numbers that fail the grounding
+check (against the numbers in the findings) are replaced by a deterministic summary and
+recommendations written by code from the same findings. The same happens when there is no key.

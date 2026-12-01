@@ -86,3 +86,18 @@ def line_chart(frame: pd.DataFrame, x: str, y: str, title: str, y_title: str) ->
     fig = go.Figure(go.Scatter(x=frame[x], y=frame[y], mode="lines", name=y_title,
                                line={"color": LINE}))
     return _layout(fig, title, y_title)
+
+
+def auto_chart(frame: pd.DataFrame) -> go.Figure | None:
+    """A chart for a 2-column query result when it makes sense: line over dates, else bars."""
+    if frame.shape[1] != 2 or not 2 <= len(frame) <= 500:
+        return None
+    x, y = frame.columns
+    if pd.api.types.is_bool_dtype(frame[y]) or not pd.api.types.is_numeric_dtype(frame[y]):
+        return None
+    title = f"{y} by {x}"
+    if pd.api.types.is_datetime64_any_dtype(frame[x]):
+        return line_chart(frame.sort_values(x), x, y, title, str(y))
+    if len(frame) <= 30:
+        return bar_chart(frame.assign(**{x: frame[x].astype(str)}), x, y, title)
+    return None

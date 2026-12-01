@@ -43,6 +43,8 @@ CLAUSES = {"select", "from", "where", "group", "having", "order", "limit", "on",
            "except", "intersect"}
 # A word right after one of these and before an ALIAS_END is an alias written without AS.
 ALIAS_END = CLAUSES | {"join", "inner", "left", "right", "full", "cross", "window"}
+# Functions whose arguments use FROM as a keyword, e.g. EXTRACT(YEAR FROM order_date).
+FROM_ARG_FUNCTIONS = {"extract", "trim", "substring"}
 TRAILING_LIMIT = re.compile(r"\blimit\s+(\d+)(\s+offset\s+\d+)?\s*$", re.IGNORECASE)
 
 
@@ -146,16 +148,21 @@ def _tokenize(query: str) -> list[tuple[str, str]]:
 def _check_words(tokens: list[tuple[str, str]], allowed: set[str], tables: set[str],
                  alias_defs: set[int]) -> None:
     clause: dict[int, str] = {}
+    from_arg: set[int] = set()  # depths opened by EXTRACT( / TRIM( / SUBSTRING(
     depth = 0
     for i, (kind, value) in enumerate(tokens):
         if value == "(" and kind == "op":
             depth += 1
+            from_arg.discard(depth)
+            if i and tokens[i - 1] in {("ident", f) for f in FROM_ARG_FUNCTIONS}:
+                from_arg.add(depth)
         elif value == ")" and kind == "op":
             clause.pop(depth, None)
             depth -= 1
             if depth < 0:
                 raise SQLGuardError("Unbalanced parentheses.")
-        elif kind == "ident" and value in CLAUSES:
+        elif kind == "ident" and value in CLAUSES and not (value == "from"
+                                                             and depth in from_arg):
             clause[depth] = value
         if kind in ("ident", "qident") and value not in allowed:
             raise SQLGuardError(f"Unknown or forbidden name: '{value}'.")

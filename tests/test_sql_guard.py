@@ -24,6 +24,8 @@ COLS = ["region", "revenue", "order_date", "order"]
     "SELECT d.region FROM data d JOIN data e ON d.region = e.region",
     "SELECT CASE WHEN revenue > 0 THEN 1 ELSE 0 END pos FROM data",
     "SELECT * FROM (SELECT region FROM data) sub",
+    "SELECT SUM(revenue) FROM data WHERE EXTRACT(YEAR FROM order_date) = 2025",
+    "SELECT SUBSTRING(region FROM 2) AS s FROM data",
 ])
 def test_valid_queries_pass(sql: str) -> None:
     assert validate(sql, COLS)
@@ -66,6 +68,9 @@ def test_valid_queries_pass(sql: str) -> None:
     "SELECT secret_column FROM data",
     "SELECT $$x$$",
     "SELECT * FROM glob('*')",
+    "SELECT EXTRACT(YEAR FROM other_table.x) FROM data",
+    "SELECT EXTRACT(YEAR FROM read_csv('x')) FROM data",
+    "SELECT * FROM data WHERE region IN (SELECT EXTRACT(YEAR FROM order_date) FROM secrets)",
     "SELECT ((1)",
     "",
 ])
@@ -106,3 +111,11 @@ def test_timeout_and_memory_limit() -> None:
     with pytest.raises(QueryError, match="memory limit"):
         small.run_sql("SELECT COUNT(*) FROM (SELECT DISTINCT a.x * 100000 + b.x AS v, "
                       "CAST(a.x AS VARCHAR) || CAST(b.x AS VARCHAR) AS s FROM data a, data b) t")
+
+
+def test_extract_year_on_large_date_column(retail: tuple) -> None:
+    """Regression: EXTRACT on nanosecond timestamps returned wrong results in DuckDB."""
+    df = retail[0]
+    got = DataStore(df).run_sql(
+        "SELECT SUM(revenue) AS r FROM data WHERE EXTRACT(YEAR FROM order_date) = 2025")
+    assert got["r"][0] == pytest.approx(df.loc[df["order_date"].dt.year == 2025, "revenue"].sum())

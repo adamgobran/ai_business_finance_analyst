@@ -1,15 +1,21 @@
 """Streamlit entry point. Thin UI: all logic lives in src/analyst."""
 
+import hashlib
+import re
 import sys
 from pathlib import Path
 
 import streamlit as st
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+load_dotenv(ROOT / ".env")  # keeps variables that are already set
 
+from analyst import llm  # noqa: E402
 from analyst.anomalies import AnomalyResult, detect_anomalies  # noqa: E402
 from analyst.charts import (  # noqa: E402
+    auto_chart,
     bar_chart,
     distribution_chart,
     forecast_chart,
@@ -19,12 +25,30 @@ from analyst.charts import (  # noqa: E402
 from analyst.cleaning import clean  # noqa: E402
 from analyst.dashboard import build_dashboard  # noqa: E402
 from analyst.forecast import ForecastResult, run_forecast  # noqa: E402
+from analyst.insights import collect_findings, generate_insights  # noqa: E402
 from analyst.kpi import TracedMetric, detect_kpis, main_measures, verify  # noqa: E402
 from analyst.loader import LoadError, load_bytes  # noqa: E402
+from analyst.nlq import (  # noqa: E402
+    MAX_QUESTION_CHARS,
+    Answer,
+    answer_preset,
+    answer_question,
+    check_question,
+    example_questions,
+    find_preset,
+    load_presets,
+    schema_description,
+)
 from analyst.profiling import by_role, profile, profiles_frame  # noqa: E402
 from analyst.sql_guard import SQLGuardError  # noqa: E402
 from analyst.store import DataStore, QueryError  # noqa: E402
 from analyst.trends import AnalysisError, TrendResult, analyse_trend  # noqa: E402
+from analyst.usage import (  # noqa: E402
+    DEFAULT_DAILY_LIMIT,
+    DEFAULT_SESSION_LIMIT,
+    DailyLimit,
+    env_int,
+)
 
 SAMPLES = {
     "Retail sales (synthetic)": ROOT / "data/sample/retail_sales.csv",
@@ -108,6 +132,87 @@ def pick_measure(key: str) -> str | None:
     return None if choice == ROWS else choice
 
 
+@st.cache_resource
+def daily_limit() -> DailyLimit:
+    """One counter of AI questions per day, shared by every session of this app process."""
+    return DailyLimit(env_int("DAILY_QUESTION_LIMIT", DEFAULT_DAILY_LIMIT))
+
+
+@st.cache_resource
+def answer_cache() -> dict:
+    """Answers to repeated questions, shared by sessions: (data, provider, question) -> Answer."""
+    return {}
+
+
+def provider_or_none() -> llm.Provider | None:
+    """The AI provider, or None (demo mode) if there is no key or it cannot start."""
+    try:
+        return llm.get_provider()
+    except llm.LLMError:
+        return None
+
+
+def plain(text: str) -> str:
+    """Escape Markdown so AI text shows as plain text ($ would start LaTeX, [] a link)."""
+    return re.sub(r"([\\`*_{}\[\]()#+!|$<>~])", r"\\\1", text)
+
+
+def ask(question: str, provider: llm.Provider | None, demo: bool, presets: list[dict],
+        store: DataStore, schema: str, digest: str) -> Answer:
+    """Answer from the cache, the AI, or (demo mode, limits) a pre-validated preset."""
+    if problem := check_question(question):
+        return Answer(question, error=problem)
+    preset = find_preset(question, presets)
+    if demo or provider is None:
+        return answer_preset(preset, store) if preset else Answer(
+            question, error="Demo mode only answers the preset questions shown above.")
+    key = (digest, provider.name, " ".join(question.lower().split()))
+    cache = answer_cache()
+    if key in cache:
+        return cache[key]
+    if not daily_limit().try_use():
+        return answer_preset(preset, store) if preset else Answer(
+            question, error="The daily AI question limit for this demo was reached.")
+    st.session_state.questions_used += 1
+    ans = answer_question(question, store, schema, provider)
+    if ans.rate_limited and preset:
+        ans = answer_preset(preset, store)
+        ans.notice = "The AI usage limit was reached. " + ans.notice
+    if not ans.error and ans.provider == provider.name and not ans.notice.startswith(
+            "AI explanation unavailable"):
+        if len(cache) > 500:  # ponytail: crude bound; use an LRU if memory ever matters
+            cache.clear()
+        cache[key] = ans
+    return ans
+
+
+def show_answer(ans: Answer) -> None:
+    """Explanation, notice, result table, chart, and the SQL and checks."""
+    st.markdown(f"**Question:** {plain(ans.question)}")
+    if ans.error:
+        st.warning(ans.error)
+        return
+    st.markdown(f"**Answer:** {plain(ans.explanation)}")
+    if ans.notice:
+        st.info(ans.notice)
+    st.dataframe(ans.result, hide_index=True)
+    fig = auto_chart(ans.result)
+    if fig is not None:
+        st.plotly_chart(fig, width="stretch", key="answer_chart")
+    with st.expander("SQL and checks"):
+        st.code(ans.sql or "", language="sql")
+        if ans.grounded is True:
+            st.success("Grounding check passed: every number in the explanation is in the "
+                       "result table (or a correct rounding or percentage of it).")
+        elif ans.grounded is False:
+            st.warning("Grounding check failed: the AI explanation was replaced by a summary "
+                       "written by code.")
+        else:
+            st.caption("Grounding check: not needed, the summary was written by code.")
+        st.caption(f"Answered by: {ans.provider}. The SQL passed the SQL guard (one read-only "
+                   "SELECT, row limit) and ran on the cleaned data.")
+
+
 st.title("AI Business and Finance Analyst")
 
 with st.sidebar:
@@ -150,8 +255,19 @@ if "synthetic" in choice:
     st.caption("Sample data is synthetic, generated by scripts/make_sample_data.py.")
 
 (overview, cleaning_tab, columns_tab, kpi_tab, trends_tab, anomalies_tab, forecast_tab,
- dashboard_tab) = st.tabs(["Overview", "Cleaning report", "Columns", "KPIs", "Trends",
-                           "Anomalies", "Forecast", "Dashboard"])
+ dashboard_tab, ask_tab, insights_tab) = st.tabs(
+    ["Overview", "Cleaning report", "Columns", "KPIs", "Trends", "Anomalies", "Forecast",
+     "Dashboard", "Ask your data", "Insights"])
+digest = hashlib.sha256(data).hexdigest()[:16] + str(sheet)
+provider = provider_or_none()
+presets = load_presets().get(filename, []) if choice in SAMPLES else []
+st.session_state.setdefault("questions_used", 0)
+session_limit = env_int("QUESTIONS_PER_SESSION", DEFAULT_SESSION_LIMIT)
+demo_reason = ("no AI key is configured" if provider is None else
+               f"you used all {session_limit} AI questions for this session"
+               if st.session_state.questions_used >= session_limit else
+               "the daily AI question limit for this demo was reached"
+               if daily_limit().used >= daily_limit().limit else "")
 
 with overview:
     c1, c2, c3, c4 = st.columns(4)
@@ -305,3 +421,65 @@ with dashboard_tab:
         for name, sql in dash.sql.items():
             st.write(f"**{name}**")
             st.code(sql, language="sql")
+
+with ask_tab:
+    demo = bool(demo_reason)
+    if demo:
+        st.info(f"Demo mode: {demo_reason}. Preset questions still work, using pre-validated "
+                "SQL stored in the app." + ("" if presets else " Presets exist only for the "
+                                                               "sample datasets."))
+    usage_line = st.empty()  # filled after the question is handled
+    examples = [p["question"] for p in presets] if demo else (
+        [p["question"] for p in presets][:5] or example_questions(profiles))
+    asked = None
+    st.write("**Example questions**")
+    for i, text in enumerate(examples):
+        if st.button(text, key=f"example_{i}"):
+            asked = text
+    with st.form("ask_form"):
+        typed = st.text_input("Your question", max_chars=MAX_QUESTION_CHARS,
+                              placeholder="e.g. What is the total revenue by region?")
+        if st.form_submit_button("Ask") and typed:
+            asked = typed
+    if asked:
+        with st.spinner("Answering..."):
+            st.session_state.answer = (digest, ask(
+                asked, provider, demo, presets, get_store(*key),
+                schema_description(cleaned, profiles), digest))
+    saved = st.session_state.get("answer")
+    if saved and saved[0] == digest:
+        show_answer(saved[1])
+    if not demo:
+        usage_line.caption(f"AI questions used this session: {st.session_state.questions_used} "
+                           f"of {session_limit}. Only column names, types and a few category "
+                           "values are sent to the AI, plus the small result table of each "
+                           "query.")
+
+with insights_tab:
+    st.caption("A short summary and recommendations built only from the verified findings in "
+               "the other tabs (KPIs, trend, anomalies, forecast). Every number must come from "
+               "those findings. This is analysis, not financial advice.")
+    if st.button("Generate summary and recommendations", key="insights_button"):
+        main = mains[0] if mains else None
+        findings = collect_findings(result["kpis"], get_trend(*key, date_col, main),
+                                    get_anomalies(*key, date_col, main, tuple(dims)),
+                                    get_forecast(*key, date_col, main, None))
+        use_ai = provider is not None and not demo_reason and daily_limit().try_use()
+        with st.spinner("Writing the summary..."):
+            st.session_state.insights = (digest, generate_insights(
+                findings, provider if use_ai else None))
+    saved = st.session_state.get("insights")
+    if saved and saved[0] == digest:
+        ins = saved[1]
+        if ins.notice:
+            st.info(ins.notice)
+        st.subheader("Executive summary")
+        st.markdown(plain(ins.summary))
+        st.subheader("Recommendations")
+        by_id = {f.id: f for f in ins.findings}
+        for i, (fid, action) in enumerate(ins.recommendations, 1):
+            st.markdown(f"**{i}.** {plain(action)}")
+            st.caption(f"Linked finding {fid}: {plain(by_id[fid].text)}")
+        if ins.grounded:
+            st.success("Grounding check passed: every number is in the findings.")
+        st.caption(f"Written by: {ins.source}.")

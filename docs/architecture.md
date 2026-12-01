@@ -25,6 +25,13 @@
    - `sql_guard.py`: allowlist validator: one `SELECT` (optionally with leading `WITH`
      common table expressions), only table `data` and its columns, known functions only,
      aliases with or without `AS`, no comments, row limit enforced.
+   - `llm/`: provider interface (`generate(system, prompt)`), `GeminiProvider` (official
+     `google-genai` SDK), `FakeProvider` for tests, and friendly error types.
+   - `nlq.py`: question -> compact schema -> one SQL query from the LLM -> `sql_guard` ->
+     DuckDB -> LLM explanation -> grounding check; demo presets.
+   - `grounding.py`: checks that every number in AI text comes from the verified data.
+   - `insights.py`: findings -> executive summary and linked recommendations (AI or template).
+   - `usage.py`: the daily question limit.
 
 ## Data flow
 ```
@@ -45,9 +52,10 @@ carries the SQL that rebuilds it. Tests check that the SQL and pandas agree.
   both samples, a dashboard selection, and CSV and Excel uploads.
 
 ## The rule: the LLM never calculates
-Python, pandas and DuckDB compute every number. In later stages the LLM will only:
+Python, pandas and DuckDB compute every number. The LLM only:
 1. translate a question into ONE read-only SQL `SELECT`, which `sql_guard` must accept;
 2. explain the verified result returned by DuckDB.
 
-It never produces numbers of its own, and the UI always shows the SQL that was run.
+It never produces numbers of its own, and the UI always shows the SQL that was run. A
+grounding check in code rejects any explanation with a number that is not in the result.
 Anomaly and trend descriptions are fixed templates filled with computed numbers, not LLM text.
