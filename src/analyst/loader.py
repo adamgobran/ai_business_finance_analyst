@@ -67,18 +67,29 @@ def _decode(data: bytes) -> tuple[str, str]:
 
 
 def _sniff_delimiter(text: str) -> str:
-    """Guess the delimiter from the first lines; default to comma."""
-    try:
-        return csv.Sniffer().sniff(text[:64_000], delimiters=",;\t|").delimiter
-    except csv.Error:
-        return ","
+    """Pick the delimiter that splits the header into the most fields, consistently.
+
+    Each candidate is scored by (share of lines with the header's field count, field count),
+    so decimal commas such as `1,5` in a semicolon file are not taken as delimiters.
+    """
+    lines = [line for line in text.splitlines()[:50] if line.strip()]
+    best, best_score = ",", (0.0, 0)
+    for d in ",;\t|":
+        counts = [len(next(csv.reader([line], delimiter=d))) for line in lines]
+        if not counts or counts[0] < 2:
+            continue
+        score = (sum(c == counts[0] for c in counts) / len(counts), counts[0])
+        if score > best_score:
+            best, best_score = d, score
+    return best
 
 
 def _load_csv(data: bytes, filename: str) -> LoadResult:
     text, enc = _decode(data)
     sep = _sniff_delimiter(text)
     try:
-        df = pd.read_csv(io.StringIO(text), sep=sep, nrows=MAX_ROWS + 1)
+        # All cells as text: cleaning decides number formats (1.234,56 vs 1,234.56) per column.
+        df = pd.read_csv(io.StringIO(text), sep=sep, nrows=MAX_ROWS + 1, dtype=str)
     except (pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
         raise LoadError(f"Could not read this CSV file: {exc}") from exc
     return LoadResult(df, filename, encoding=enc, delimiter=sep)

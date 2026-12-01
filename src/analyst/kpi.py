@@ -33,10 +33,16 @@ def q(col: str) -> str:
     return '"' + col.replace('"', '""') + '"'
 
 
+def main_measures(profiles: list[ColumnProfile]) -> list[str]:
+    """Up to two headline measures: names like revenue/sales/mrr first, else the first measure."""
+    measures = by_role(profiles, "measure")
+    return [m for m in measures if any(h in m.lower() for h in MAIN_HINTS)][:2] or measures[:1]
+
+
 def detect_kpis(df: pd.DataFrame, profiles: list[ColumnProfile]) -> list[TracedMetric]:
     """Pick KPIs from column roles and names and compute them."""
     measures = by_role(profiles, "measure")
-    mains = [m for m in measures if any(h in m.lower() for h in MAIN_HINTS)][:2] or measures[:1]
+    mains = main_measures(profiles)
     dates = by_role(profiles, "date")
     dims = [p.name for p in profiles if p.role == "dimension" and p.distinct >= 2]
     out: list[TracedMetric] = []

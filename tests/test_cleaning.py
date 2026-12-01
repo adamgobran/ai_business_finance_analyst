@@ -64,3 +64,39 @@ def test_sample_anomalies_present(retail: tuple) -> None:
     west = df[df["region"] == "West"].groupby("order_date").size().reindex(days, fill_value=0)
     window = west["2025-06-02":"2025-06-15"]
     assert window.mean() < 0.3 * west.drop(window.index).mean()
+
+
+def test_messy_european_file() -> None:
+    from pathlib import Path
+
+    from analyst.loader import load_path
+
+    loaded = load_path(Path(__file__).parent / "data" / "messy_european.csv")
+    assert loaded.delimiter == ";" and loaded.encoding == "utf-8-sig"
+    assert list(loaded.df.columns)[0] == "Datum"  # BOM removed
+    df, report = clean(loaded.df)
+    assert df["umsatz"].tolist() == [1234.56, 87.5, 12.0, 2500.0, 1000000.99, -3.1]
+    assert df["menge"].tolist() == [1.5, 2.0, 3.25, 0.5, 10.0, 4.0]
+    assert df["gewicht"].tolist() == [1234, 2500, 750, 1000, 12345, 500]  # thousands dots
+    assert df["datum"].iloc[0] == pd.Timestamp("2024-01-03")
+    assert set(df["region"].dropna()) == {"Nord", "Süd", "Ost"}
+    fmt = {s.column: s.detail for s in report.steps if s.action == "Number format"}
+    assert set(fmt) == {"umsatz", "menge", "gewicht"}
+    assert fmt["umsatz"].startswith("Read as '1.234,56'")
+    assert "ambiguous" in fmt["gewicht"] and "other columns" in fmt["gewicht"]
+
+
+def test_number_format_per_column() -> None:
+    df, report = clean(pd.DataFrame({"us": ["1,234.56", "0.5", "1,000"],
+                                     "eu": ["1,5", "2,25", "1.000,5"],
+                                     "plain": ["1.234", "2.5", "3"]}))
+    assert df["us"].tolist() == [1234.56, 0.5, 1000.0]
+    assert df["eu"].tolist() == [1.5, 2.25, 1000.5]
+    assert df["plain"].tolist() == [1.234, 2.5, 3.0]  # '2.5' only fits decimal point
+    details = " ".join(s.detail for s in report.steps if s.action == "Number format")
+    assert "e.g. '1,234.56'" in details and "e.g. '1,5'" in details
+
+
+def test_true_false_text_becomes_boolean() -> None:
+    df, _ = clean(pd.DataFrame({"n": [1, 2, 3], "churned": ["True", "false", "TRUE"]}))
+    assert df["churned"].tolist() == [True, False, True]

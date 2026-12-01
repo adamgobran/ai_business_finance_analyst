@@ -4,26 +4,45 @@
 1. **UI** (`app/main.py`, Streamlit): file picker, tabs, display only. No calculations.
 2. **Engine** (`src/analyst/`, pure Python, no Streamlit imports), reusable by Mode 1 (your data)
    and Mode 2 (financial research):
-   - `loader.py`: read CSV/Excel, detect encoding and delimiter, enforce 20 MB / 200,000 rows.
-   - `cleaning.py`: documented cleaning rules; returns a cleaned copy plus a `CleaningReport`
-     listing every change. The original is never modified.
+   - `loader.py`: read CSV/Excel, detect encoding (UTF-8 with or without BOM, cp1252, latin-1)
+     and delimiter (`,` `;` tab `|`), enforce 20 MB / 200,000 rows. CSV cells are read as text
+     so number formats are decided by cleaning, never guessed silently by pandas.
+   - `cleaning.py`: documented cleaning rules, including per-column number format detection
+     (`1,234.56` vs `1.234,56`); returns a cleaned copy plus a `CleaningReport` listing every
+     change. The original is never modified.
    - `profiling.py`: role per column (date, measure, dimension, identifier, free text, flag)
      with a reason, plus stats.
    - `kpi.py`: KPIs as `TracedMetric` (name, value, definition, formula, columns, SQL).
+   - `trends.py`: `aggregate()` builds the time series (with its SQL) used by the next three
+     modules; `analyse_trend()` gives direction, strength, seasonality and the latest change.
+   - `anomalies.py`: spikes, drops and collapsing segments as `TracedFinding`s.
+   - `forecast.py`: backtested Holt-Winters forecast, shown only if it beats a naive baseline.
+   - `dashboard.py`: KPI cards and chart data for a user selection, all from guarded SQL.
+   - `charts.py`: Plotly figure builders; they draw numbers, they never compute them.
    - `store.py`: cleaned data in an in-memory DuckDB table `data`; `run_sql()` runs only
-     validated queries. File and network access are switched off in DuckDB.
-   - `sql_guard.py`: allowlist validator: one `SELECT`, only table `data` and its columns,
-     known functions only, no comments, row limit enforced.
+     validated queries, with a 10 second timeout and a 256 MB memory limit. File and network
+     access are switched off in DuckDB.
+   - `sql_guard.py`: allowlist validator: one `SELECT` (optionally with leading `WITH`
+     common table expressions), only table `data` and its columns, known functions only,
+     aliases with or without `AS`, no comments, row limit enforced.
 
 ## Data flow
 ```
 file -> loader -> raw DataFrame -> cleaning -> cleaned DataFrame + CleaningReport
                                                   |-> profiling -> column roles
                                                   |-> kpi (pandas value + SQL)
-                                                  |-> store (DuckDB) -> sql_guard -> SQL check
+                                                  |-> trends.aggregate -> trends / anomalies / forecast
+                                                  |-> store (DuckDB) -> sql_guard -> SQL check, dashboard
 ```
 Every KPI is computed twice: once in pandas, once by its own SQL through `sql_guard` and DuckDB.
-The UI shows the SQL and whether both values agree. Tests check this for every KPI.
+Every anomaly finding carries SQL that reproduces its observed value, and every time series
+carries the SQL that rebuilds it. Tests check that the SQL and pandas agree.
+
+## Tests
+- Unit tests per module in `tests/`, using the sample data as ground truth
+  (see [sample_data.md](sample_data.md)).
+- `tests/test_app.py` runs the real Streamlit app headless with `streamlit.testing.v1.AppTest`:
+  both samples, a dashboard selection, and CSV and Excel uploads.
 
 ## The rule: the LLM never calculates
 Python, pandas and DuckDB compute every number. In later stages the LLM will only:
@@ -31,3 +50,4 @@ Python, pandas and DuckDB compute every number. In later stages the LLM will onl
 2. explain the verified result returned by DuckDB.
 
 It never produces numbers of its own, and the UI always shows the SQL that was run.
+Anomaly and trend descriptions are fixed templates filled with computed numbers, not LLM text.
