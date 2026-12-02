@@ -17,7 +17,7 @@ needed: the app adds `src/` to its import path itself.
    - **Main file path:** `app/main.py`
    - **App URL:** choose a name (this becomes your demo link).
 4. Click **Advanced settings** and:
-   - **Python version:** choose the newest offered (3.12 or higher; the project was tested on 3.15).
+   - **Python version:** choose **3.12** exactly (tested on 3.12 and 3.13; do not pick a newer or prerelease version). It cannot be changed after deployment, so set it now.
    - **Secrets:** paste exactly this, with your own key (the key stays only in Streamlit):
      ```toml
      GEMINI_API_KEY = "paste-your-key-here"

@@ -71,6 +71,7 @@ small result table. Details: [docs/architecture.md](docs/architecture.md), [docs
 - Full list of methods and limits: [docs/methods.md](docs/methods.md).
 
 ## Run it locally (Windows)
+Requires Python 3.12 or 3.13 (CI tests both; choose **3.12** on Streamlit Community Cloud).
 ```powershell
 git clone https://github.com/adamgobran/ai_business_finance_analyst.git
 cd ai_business_finance_analyst
