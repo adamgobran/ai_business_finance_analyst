@@ -5,7 +5,9 @@
 
 **Upload a CSV or Excel file and get verified KPIs, trends, anomalies, forecasts and plain-English answers, where Python and SQL compute every number and the AI never does.**
 
-- **Live demo:** _link coming soon_ (see [docs/deployment.md](docs/deployment.md))
+**Try it:** [ai-business-finance-analyst.streamlit.app](https://ai-business-finance-analyst.streamlit.app)
+
+- **Live demo:** [ai-business-finance-analyst.streamlit.app](https://ai-business-finance-analyst.streamlit.app)
 - **Demo video:** _link coming soon_
 
 ## The problem
