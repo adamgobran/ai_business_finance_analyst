@@ -8,7 +8,7 @@
 **Try it:** [ai-business-finance-analyst.streamlit.app](https://ai-business-finance-analyst.streamlit.app)
 
 - **Live demo:** [ai-business-finance-analyst.streamlit.app](https://ai-business-finance-analyst.streamlit.app)
-- **Demo video:** _link coming soon_
+- **Demo video:** [docs/demo/demo.mp4](docs/demo/demo.mp4) (see [Demo](#demo))
 
 ## The problem
 Business data lives in spreadsheets. Getting a trustworthy analysis means cleaning, charting and
@@ -136,6 +136,14 @@ Checks: `pytest` and `ruff check .` (tests never call the AI). Regenerate sample
 ## Deploy
 Free hosting on Streamlit Community Cloud, entry point `app/main.py`, key stored as a secret.
 Click-by-click steps: [docs/deployment.md](docs/deployment.md).
+
+## Demo
+Captioned walkthrough (about 2 minutes, recorded in public demo mode: no API key, sample data and
+saved snapshots only). [Watch the MP4](docs/demo/demo.mp4).
+
+![Demo](docs/demo/demo.gif)
+
+Regenerate: `python scripts/record_demo.py` (needs `requirements-dev.txt` and ffmpeg).
 
 ## Screenshots
 Retail sample dataset (synthetic), demo mode.
