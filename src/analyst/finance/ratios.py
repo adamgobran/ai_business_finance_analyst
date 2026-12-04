@@ -60,6 +60,17 @@ class FinMetric(TracedMetric):
     inputs: list[dict] = field(default_factory=list)
 
 
+def base_items(col: str) -> tuple[str, ...]:
+    """The reported line items a column is built from (a reported item is its own base)."""
+    if col in ITEMS:
+        return (col,)
+    if col in NEEDS:
+        return NEEDS[col]
+    parts = next(((r[2], r[3]) for r in RATIOS if r[0] == col),
+                 next(((g[2],) for g in GROWTH if g[0] == col), ()))
+    return tuple(dict.fromkeys(i for p in parts for i in base_items(p)))
+
+
 def add_ratios(wide: pd.DataFrame) -> pd.DataFrame:
     """Add free cash flow, net debt, ratios and growth columns to one company's wide table."""
     w = wide.sort_values("fiscal_year").reset_index(drop=True).copy()
@@ -83,11 +94,7 @@ def _input(long: pd.DataFrame, item: str, fy: int) -> dict:
 
 
 def _inputs(co: "Company", columns: list[str], fy: int) -> list[dict]:
-    items: list[str] = []
-    for c in columns:
-        for item in NEEDS.get(c, (c,)):
-            if item not in items:
-                items.append(item)
+    items = list(dict.fromkeys(i for c in columns for i in base_items(c)))
     return [_input(co.long, i, fy) for i in items]
 
 
@@ -165,10 +172,12 @@ def cagr_metric(co: "Company", base: str, label: str, years: int = CAGR_YEARS) -
     last = int(co.wide["fiscal_year"].max())
     start = max(last - years, int(w["fiscal_year"].min())) if not w.empty else last
     n = last - start
-    inputs = [_input(co.long, base, start), _input(co.long, base, last)] if n else []
+    inputs = _inputs(co, [base], start) + _inputs(co, [base], last) if n else []
     a = co.wide.set_index("fiscal_year")[base]
     first, end = a.get(start, np.nan), a.get(last, np.nan)
-    sql = (f"SELECT CASE WHEN {_cond(base, start)} > 0 AND {_cond(base, last)} > 0 THEN 100.0 * "
+    span = "TRUE" if n >= 1 else "FALSE"
+    sql = (f"SELECT CASE WHEN {span} AND {_cond(base, start)} > 0 "
+           f"AND {_cond(base, last)} > 0\n  THEN 100.0 * "
            f"(POWER({_cond(base, last)} / {_cond(base, start)}, 1.0 / {max(n, 1)}) - 1) END\n"
            f"FROM data WHERE ticker = '{co.ticker}' AND fiscal_year IN ({start}, {last})")
     reason = ""

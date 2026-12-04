@@ -34,7 +34,7 @@ def simple_company(rows: dict[int, dict[str, float]], ticker: str = "TST") -> Co
     for year, items in rows.items():
         for item, v in items.items():
             _, kind, unit, item_tags = ITEMS[item]
-            tag = item_tags[0]
+            tag = item_tags[0] if item_tags else "LongTermDebtNoncurrent"
             ent = fy(year, v) if kind == "flow" else entry(f"{year}-12-31", v)
             tags.setdefault(tag, (unit, []))[1].append(ent)
     long = normalize_facts(facts(**tags), 1)
