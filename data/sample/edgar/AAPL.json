@@ -1835,11 +1835,11 @@
    "value": 229234000000.0,
    "unit": "USD",
    "status": "reported",
-   "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+   "tag": "Revenues",
    "form": "10-K",
-   "filed": "2019-10-31",
-   "accession": "0000320193-19-000119",
-   "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.htm"
+   "filed": "2018-11-05",
+   "accession": "0000320193-18-000145",
+   "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019318000145/0000320193-18-000145-index.htm"
   },
   {
    "item": "revenue",
@@ -1849,11 +1849,11 @@
    "value": 265595000000.0,
    "unit": "USD",
    "status": "reported",
-   "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+   "tag": "Revenues",
    "form": "10-K",
-   "filed": "2020-10-30",
-   "accession": "0000320193-20-000096",
-   "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.htm"
+   "filed": "2018-11-05",
+   "accession": "0000320193-18-000145",
+   "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019318000145/0000320193-18-000145-index.htm"
   },
   {
    "item": "revenue",

@@ -16,9 +16,13 @@ def test_tag_fallback_uses_preferred_tag_then_next_per_year() -> None:
         Revenues=("USD", [fy(2020, 100), fy(2021, 110)]),
         RevenueFromContractWithCustomerExcludingAssessedTax=("USD", [fy(2021, 111)]))
     long = normalize_facts(raw, 1)
-    assert val(long, "revenue", 2020).tag == "Revenues"
-    r21 = val(long, "revenue", 2021)  # preferred tag wins when both exist
-    assert r21.value == 111 and r21.tag == "RevenueFromContractWithCustomerExcludingAssessedTax"
+    r20 = val(long, "revenue", 2020)  # only Revenues has 2020: fallback to it
+    assert r20.value == 100 and r20.tag == "Revenues"
+    r21 = val(long, "revenue", 2021)  # headline total (Revenues) wins over contract revenue
+    assert r21.value == 110 and r21.tag == "Revenues"
+    long = normalize_facts(facts(
+        RevenueFromContractWithCustomerExcludingAssessedTax=("USD", [fy(2021, 111)])), 1)
+    assert val(long, "revenue", 2021).value == 111  # no Revenues: narrower tag is used
 
 
 def test_restatement_prefers_most_recently_filed() -> None:

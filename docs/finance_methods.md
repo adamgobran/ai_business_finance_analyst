@@ -10,6 +10,13 @@ check rejects any number it invents.
 - The same period appears in several filings. The **most recently filed** value wins (restatements).
 - Each item has an ordered list of XBRL tags; each fiscal year uses the first tag with a value.
   The tag used is stored with the number.
+- **Revenue rule:** the company's headline total comes first: `Revenues`, then
+  `RevenueFromContractWithCustomerExcludingAssessedTax`, `...IncludingAssessedTax`,
+  `SalesRevenueNet`, `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`. A year with no `Revenues`
+  value falls back to the next tag. Reason: `Revenues` is the "total revenues" line of the income
+  statement where a company reports one (Walmart, Chevron, JPMorgan); the contract-revenue tags
+  are narrower (Walmart: net sales only; Chevron: sales and other operating revenues only).
+  Apple and Johnson & Johnson have no `Revenues` tag in recent years, so they are unchanged.
 - **Fiscal year** = the calendar year in which the fiscal year ends (a year ending 1-7 January
   counts as the previous year). Example: Walmart's year ended 2026-01-31 is FY2026; Target-style
   companies that call a year ending in early February "fiscal 2025" will show FY2026 here. The
@@ -76,7 +83,8 @@ Each finding shows its rule, threshold, numbers, SQL and provenance. Competition
 products, regulation and the economy are **not** covered.
 
 ## Known data limits
-- Definitions differ between companies (for example Walmart "revenue" here is net sales; see
+- Definitions differ between companies (for example Chevron "revenue" here is "total revenues
+  and other income", which includes equity income and other income; see
   [finance_validation.md](finance_validation.md)). Chevron's "cost of revenue" tag covers only
   part of its costs, so its derived gross margin is not comparable with other companies.
 - Banks have no current assets, gross profit or capex in the usual sense: those show "not reported".

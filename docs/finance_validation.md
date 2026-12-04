@@ -13,15 +13,35 @@ Checked on 2026-12-04 by downloading the main document of the latest 10-K (found
 | Walmart | FY2026 | same | Total assets | $284,668 million | "Total assets" 284,668 | Match |
 | Walmart | FY2026 | same | Revenue | $706,413 million | "Net sales" 706,413, but "Total revenues" is 713,163 | **Definition difference** |
 
-## The one mismatch, explained honestly
-For Walmart the app's "revenue" is **net sales** ($706,413 million), taken from the XBRL tag
-`RevenueFromContractWithCustomerExcludingAssessedTax`, which is first in our tag preference list.
-Walmart's headline **total revenues** ($713,163 million) also include membership and other income
-($6,750 million) and are reported under the tag `Revenues`. Both numbers are correct and appear in
-the filing; they are different definitions. The app does not hide this: the source link and tag
-are shown in every "How was this found?" expander. Consequence: Walmart margins in the app are
-slightly higher than margins computed on total revenues. Not changed, because preferring
-`Revenues` first would change the meaning for other companies.
+## The one mismatch, and the fix (2026-12-04)
+Originally Walmart's app revenue was **net sales** ($706,413 million, tag
+`RevenueFromContractWithCustomerExcludingAssessedTax`), while the headline **total revenues** are
+$713,163 million (tag `Revenues`, includes $6,750 million membership and other income). Fix: the
+revenue tag order now puts `Revenues` first (see [finance_methods.md](finance_methods.md)). The
+Walmart row above now shows $713,163 million and matches "Total revenues".
+
+Latest fiscal year, million USD, checked against each company's own 10-K income statement:
+
+| Company | Before | After | Headline line in the company's annual report | Result |
+|---|---|---|---|---|
+| Apple FY2026 | 478,834 | 478,834 | "Total net sales" 478,834 | Match, unchanged (no `Revenues` tag) |
+| Walmart FY2026 | 706,413 (net sales) | 713,163 | "Total revenues" 713,163 | Fixed |
+| Chevron FY2025 | 184,432 (sales and other operating revenues) | 189,031 | "Total revenues and other income" 189,031 | Matches the headline line, but see below |
+| Johnson & Johnson FY2025 | 94,193 | 94,193 | "Sales to customers" | Match, unchanged |
+| JPMorgan FY2025 | 182,447 | 182,447 | "Total net revenue" | Match, unchanged |
+
+Chevron, Johnson & Johnson and JPMorgan values were compared with the SEC data fields; the
+printed 10-K statements for these three were not re-opened in this check.
+
+**Where the rule is not clearly right**
+- Chevron: "total revenues and other income" includes equity-affiliate income and other income
+  (gains, interest), which is not sales. Margins on it are lower than margins on sales alone.
+  It is still the company's own headline, so the rule keeps it, and the tag is shown in the app.
+- Series consistency: using `Revenues` first also makes Chevron's 10-year series one definition
+  (before, FY2016-17 used `Revenues` and FY2018+ used the narrower tag, a silent break).
+- A company that tags `Revenues` for something narrower than its headline would be wrong. None of
+  the 5 snapshots does, but untested live companies could.
+- Banks: JPMorgan's headline is net of interest expense, not gross revenue.
 
 ## What this check does not cover
 - Only two companies, and only revenue, net income and total assets for the latest year.

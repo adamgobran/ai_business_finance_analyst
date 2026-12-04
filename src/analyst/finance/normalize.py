@@ -27,8 +27,10 @@ MAX_YEARS = 10
 
 # item -> (label, kind, unit, us-gaap tags in order of preference)
 ITEMS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
+    # Revenue: `Revenues` (the company's headline total) first, then the narrower contract-revenue
+    # tags. Each fiscal year uses the first tag with a value.
     "revenue": ("Revenue", "flow", "USD", (
-        "RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues",
+        "Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
         "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet",
         "SalesRevenueGoodsNet", "SalesRevenueServicesNet")),
     "cost_of_revenue": ("Cost of revenue", "flow", "USD", (

@@ -39,7 +39,7 @@ def test_long_table_in_duckdb_has_provenance() -> None:
     con = long_connection([simple_company(ROWS)])
     r = con.execute("SELECT tag, filed, accession FROM facts_long WHERE item = 'revenue' "
                     "AND fiscal_year = 2023").fetchone()
-    assert r[0] == "RevenueFromContractWithCustomerExcludingAssessedTax" and r[1] and r[2]
+    assert r[0] == "Revenues" and r[1] and r[2]
 
 
 def test_wide_table_is_table_data_and_nlq_works_unchanged() -> None:
@@ -51,3 +51,10 @@ def test_wide_table_is_table_data_and_nlq_works_unchanged() -> None:
     provider = FakeProvider([json.dumps({"sql": sql}), "Revenue in 2023 was 120."])
     ans = answer_question("What was revenue in the latest year?", store, schema, provider)
     assert not ans.error and ans.grounded is True and ans.result.iloc[0]["revenue"] == 120
+
+
+def test_saved_snapshots_report_headline_total_revenue() -> None:
+    """Revenue rule regression: headline totals (Walmart total revenues, Chevron total revenues
+    and other income); Apple keeps its contract-revenue tag."""
+    latest = {t: load_snapshot(t).wide.iloc[-1]["revenue"] / 1e6 for t in ("WMT", "CVX", "AAPL")}
+    assert latest == {"WMT": 713163, "CVX": 189031, "AAPL": 478834}
