@@ -35,3 +35,29 @@ def no_real_llm(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setattr(llm, "get_provider", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> None:
+    """Tests never touch the network. A test marked `live` may (skipped unless --live)."""
+    if request.node.get_closest_marker("live"):
+        return
+    monkeypatch.setenv("SEC_USER_AGENT", "")
+
+    def blocked(*args: object, **kwargs: object) -> None:
+        raise AssertionError("network access in a test")
+
+    monkeypatch.setattr("analyst.finance.edgar_client._urlopen", blocked)
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--live", action="store_true", help="also run tests that use SEC EDGAR")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if config.getoption("--live"):
+        return
+    skip = pytest.mark.skip(reason="live EDGAR test: run with --live")
+    for item in items:
+        if "live" in item.keywords:
+            item.add_marker(skip)

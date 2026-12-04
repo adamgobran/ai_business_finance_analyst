@@ -13,12 +13,22 @@ Follow these rules in every session.
 - It is research, not investment advice. Say so in the UI.
 - Always show the data source and its date.
 
+## 2b. Finance rules (Mode 2, company research)
+- Every number carries provenance: tag, fiscal year, period end, filing date, form, accession number, source link.
+- The LLM never calculates. Python, pandas and SQL compute; the LLM may only word verified findings (with the grounding check and a templated fallback).
+- Never fill missing data silently: a missing item stays missing and ratios using it are "not meaningful".
+- Always show the data date and source, and whether data is live or a saved snapshot.
+- Label everything as research, not investment advice. DCF results are illustrative, never a price target.
+- US public companies only (SEC EDGAR, annual 10-K data). No price data, no price forecasts.
+- SEC etiquette: declare `SEC_USER_AGENT`, stay far below 10 requests/second, cache on disk. Tests never use the network.
+
 ## 3. Secrets
 - Never commit secrets. API keys live in `.env`, which is git-ignored.
 - Commit `.env.example` only. Never print keys.
 
 ## 4. Stack
 Python, Streamlit, pandas, DuckDB, Plotly, statsmodels, openpyxl, python-dotenv, pytest, ruff.
+SEC EDGAR is read with the standard library (urllib): no extra dependency.
 Keep dependencies minimal. Ask before adding a new one.
 
 ## 5. Structure

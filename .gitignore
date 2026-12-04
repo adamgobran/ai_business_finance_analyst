@@ -34,3 +34,6 @@ desktop.ini
 # Data (only small sample files are committed)
 data/*
 !data/sample/
+
+# Local EDGAR download cache
+data/cache/
