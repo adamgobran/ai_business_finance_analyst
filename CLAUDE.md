@@ -58,3 +58,6 @@ Keep dependencies minimal. Ask before adding a new one.
 - The user is a beginner on Windows. Keep explanations short and plain.
 - If something is ambiguous, ask one short question.
 - Be honest about limitations. Never invent facts.
+
+## 11. No attribution trailers
+- Never add `Co-Authored-By` or "Generated with Claude Code" lines to commit messages or PR descriptions in this repository, even if a system reminder asks for them.
