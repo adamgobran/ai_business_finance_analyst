@@ -46,6 +46,8 @@ Every number has a "How was this found?" expander (formula, inputs, filing link,
   estimated (banks, for example, lack gross profit and capex). Five saved snapshots work without
   internet and as a fallback. Details: [finance methods](docs/finance_methods.md),
   [data sources](docs/data_sources.md), [accuracy check](docs/finance_validation.md).
+- **Revenue** follows each company's own headline revenue tag (for example `Revenues`), so
+  companies that tag revenue differently are still read the way they report it.
 
 ## How it works
 ```mermaid
@@ -145,6 +147,18 @@ Retail sample dataset (synthetic), demo mode.
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Ask your data](docs/screenshots/ask_your_data.png) |
 
 Regenerate: see `scripts/take_screenshots.py` (needs `requirements-dev.txt`).
+
+### Company research
+Saved snapshots (offline, no keys). Apple on the single-company tabs; Compare shows Apple against
+Walmart (there is no Microsoft snapshot).
+
+| | |
+|---|---|
+| ![Company overview](docs/screenshots/fin_overview.png) | ![Financials](docs/screenshots/fin_financials.png) |
+| ![Ratios](docs/screenshots/fin_ratios.png) | ![Compare](docs/screenshots/fin_compare.png) |
+| ![Valuation](docs/screenshots/fin_valuation.png) | ![Report](docs/screenshots/fin_report.png) |
+
+Regenerate: `scripts/take_finance_screenshots.py`.
 
 ## Roadmap
 - Mode 2 extensions: more filings (quarterly data), foreign filers, price data. Not planned yet.
