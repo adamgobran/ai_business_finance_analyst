@@ -33,6 +33,28 @@
    - `insights.py`: findings -> executive summary and linked recommendations (AI or template).
    - `usage.py`: the daily question limit.
 
+## Mode 2 layer (`src/analyst/finance/`, UI in `app/finance_page.py`)
+- `edgar_client.py`: SEC EDGAR access (User-Agent, 4 requests/s, timeout, retries with backoff,
+  disk cache, friendly errors). The only place that touches the network.
+- `normalize.py`: raw XBRL facts -> 18 standard annual line items with provenance.
+- `store.py`: `Company` (long table + wide table with ratios), DuckDB stores (wide table as `data`,
+  so `nlq.py` works unchanged), and the saved snapshots in `data/sample/edgar/`.
+- `service.py`: search and load (live, else snapshot); `ratios.py`: ratios as `TracedMetric`s;
+  `compare.py`, `dcf.py`, `swot.py`, `report.py`, `fmt.py`.
+
+```mermaid
+flowchart TB
+    UI[app/main.py: mode switch] --> FP[app/finance_page.py]
+    FP --> SV[service.py: search + load]
+    SV --> EC[edgar_client.py] --> SEC[(SEC EDGAR)]
+    SV --> SS[(data/sample/edgar snapshots)]
+    SV --> NM[normalize.py] --> ST[store.py: long + wide tables]
+    ST --> DB[(DuckDB table data)]
+    ST --> RA[ratios, compare, dcf, swot]
+    RA --> RP[report.py]
+    DB --> NLQ[nlq.py + sql_guard + grounding: unchanged]
+```
+
 ## Data flow
 ```
 file -> loader -> raw DataFrame -> cleaning -> cleaned DataFrame + CleaningReport
@@ -50,6 +72,8 @@ carries the SQL that rebuilds it. Tests check that the SQL and pandas agree.
   (see [sample_data.md](sample_data.md)).
 - `tests/test_app.py` runs the real Streamlit app headless with `streamlit.testing.v1.AppTest`:
   both samples, a dashboard selection, and CSV and Excel uploads.
+- `tests/test_app_finance.py` does the same for Mode 2 with the saved snapshots. Tests never use
+  the network (a fixture blocks it; tests marked `live` are skipped unless `pytest --live`).
 
 ## The rule: the LLM never calculates
 Python, pandas and DuckDB compute every number. The LLM only:

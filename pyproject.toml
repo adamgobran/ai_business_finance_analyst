@@ -1,7 +1,7 @@
 [project]
 name = "analyst"
-version = "0.1.0"
-description = "Upload business data and get verified KPIs, trends, anomalies, forecasts and plain-English answers. Python and SQL compute every number; the AI never does."
+version = "0.2.0"
+description = "Upload business data or research US public companies from SEC filings: verified KPIs, ratios, trends, anomalies, forecasts, DCF and plain-English answers. Python and SQL compute every number; the AI never does."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

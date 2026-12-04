@@ -24,8 +24,15 @@ needed: the app adds `src/` to its import path itself.
      DEMO_PUBLIC = "1"
      QUESTIONS_PER_SESSION = "10"
      DAILY_QUESTION_LIMIT = "100"
+     SEC_USER_AGENT = "Your project name your-email@example.com"
+     LIVE_COMPANIES_PER_SESSION = "3"
      ```
      Leave out `GEMINI_API_KEY` to run in demo mode (no AI calls, no cost).
+     `SEC_USER_AGENT` is the identification the SEC asks of every automated client (project name
+     plus a contact email you are happy to share with the SEC). It is a secret: never commit it.
+     Without it, "Company research" works only with the 5 saved snapshots (no live EDGAR).
+     `LIVE_COMPANIES_PER_SESSION` caps how many distinct companies one visitor can fetch live;
+     further companies fall back to snapshots (default 3).
 5. Click **Save**, then **Deploy**. The first start takes a few minutes while packages install.
 6. Open the app and check: a yellow "Public demo" notice at the top, sample data labelled
    "synthetic", and the upload limit "5 MB, 50,000 rows" in the sidebar.
@@ -37,6 +44,12 @@ App list at https://share.streamlit.io, click the three dots next to the app, **
 ## What `DEMO_PUBLIC` does
 Upload limit 5 MB and 50,000 rows, a notice that uploads are processed on a shared server, and
 the local `.env` file is never read (settings come from environment or Streamlit secrets only).
+
+## Company research mode on the public demo
+Live EDGAR requests are cached on disk (24 hours) and rate-limited to 4 per second in total, far
+below the SEC limit of 10 per second. If EDGAR cannot be reached or a visitor reaches
+`LIVE_COMPANIES_PER_SESSION`, the app shows a saved snapshot and says so. AI questions in this mode
+share `QUESTIONS_PER_SESSION` and `DAILY_QUESTION_LIMIT` with the rest of the app.
 
 ## Cost and limits
 Running cost is zero on the free tiers. AI use is capped by `QUESTIONS_PER_SESSION` and

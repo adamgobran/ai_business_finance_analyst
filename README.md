@@ -30,6 +30,23 @@ number can be traced to a calculation and the SQL behind it.
 - **Insights:** executive summary and recommendations, each linked to a verified finding.
 - **Demo mode** without an API key (preset questions), per-session and daily question limits.
 
+## Mode 2: company research (US, lite)
+Pick **Company research (US, lite)** in the sidebar, search a US public company by name or ticker,
+and get annual financials from **SEC EDGAR** (official, free) with ratios, a comparison of up to
+3 companies you choose, an illustrative DCF, rule-based SWOT findings, a downloadable report
+(Markdown or HTML) and plain-English questions on the same validated SQL pipeline.
+Every number has a "How was this found?" expander (formula, inputs, filing link, SQL).
+
+- **Not investment advice.** Research only; the screen says so permanently and shows data dates.
+- **DCF in two sentences:** free cash flow is grown for 5 years at a rate you choose, plus a
+  terminal value, discounted at a rate you choose (an assumption, not a fact), minus net debt,
+  divided by diluted shares. It is refused when free cash flow is not positive or terminal growth is not below the discount rate.
+- **Limits:** US companies only; annual 10-K data only; no prices, no price forecasts, no
+  scenarios; companies report items differently, and missing items are shown as missing, never
+  estimated (banks, for example, lack gross profit and capex). Five saved snapshots work without
+  internet and as a fallback. Details: [finance methods](docs/finance_methods.md),
+  [data sources](docs/data_sources.md), [accuracy check](docs/finance_validation.md).
+
 ## How it works
 ```mermaid
 flowchart LR
@@ -51,6 +68,20 @@ flowchart LR
     GC -- fails --> T[Summary written by code]
     T --> OUT
     D & E & F & G --> I[Insights, grounded the same way]
+```
+
+Mode 2 (company research) uses the same engine and the same rule:
+```mermaid
+flowchart LR
+    U[Company name or ticker] --> E[EDGAR client: user agent, rate limit, retries, disk cache]
+    E -- unreachable or over the live limit --> SN[Saved snapshot]
+    E --> NM[Normalize XBRL: tag fallbacks, annual only, latest filing wins]
+    SN --> NM
+    NM --> LG[(Long table with provenance)]
+    NM --> WD[(Wide annual table = table data)]
+    WD --> RT[Ratios, compare, DCF, SWOT in Python and SQL]
+    WD --> NQ[Same validated question pipeline]
+    RT --> RP[Report: AI words verified findings only, grounding check]
 ```
 
 **The LLM never calculates.** pandas, statsmodels and DuckDB compute everything. The LLM does
@@ -93,6 +124,8 @@ For AI questions, get a free key at https://aistudio.google.com/apikey, copy `.e
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | Gemini model |
 | `QUESTIONS_PER_SESSION` | 15 | AI questions per browser session |
 | `DAILY_QUESTION_LIMIT` | 200 | AI questions per day, whole app |
+| `SEC_USER_AGENT` | none | "Name contact@email" sent to the SEC; without it Mode 2 uses saved snapshots only |
+| `LIVE_COMPANIES_PER_SESSION` | 3 | Public mode: distinct companies one session may fetch live |
 | `DEMO_PUBLIC` | off | `1` = public demo mode (5 MB / 50,000 rows, privacy notice, ignores `.env`) |
 
 Checks: `pytest` and `ruff check .` (tests never call the AI). Regenerate sample data:
@@ -114,7 +147,7 @@ Retail sample dataset (synthetic), demo mode.
 Regenerate: see `scripts/take_screenshots.py` (needs `requirements-dev.txt`).
 
 ## Roadmap
-- **Mode 2: research on public companies. Planned, not built.** Nothing of it exists in this repository yet.
+- Mode 2 extensions: more filings (quarterly data), foreign filers, price data. Not planned yet.
 - More number formats, and a persistent daily-limit counter if the app is ever scaled out.
 
 ## Not investment advice
@@ -126,7 +159,7 @@ Do not upload private or sensitive data to a public demo: files are processed in
 shared server. The sample datasets are synthetic.
 
 ## Docs
-[Architecture](docs/architecture.md) · [Methods](docs/methods.md) · [Sample data](docs/sample_data.md) · [AI evaluation](docs/evaluation.md) · [Deployment](docs/deployment.md)
+[Architecture](docs/architecture.md) · [Methods](docs/methods.md) · [Finance methods](docs/finance_methods.md) · [Data sources](docs/data_sources.md) · [Finance accuracy check](docs/finance_validation.md) · [Sample data](docs/sample_data.md) · [AI evaluation](docs/evaluation.md) · [Deployment](docs/deployment.md)
 
 ## License
 [MIT](LICENSE), copyright 2026 Adam Gobran.
