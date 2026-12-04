@@ -11,8 +11,9 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "app"))
 SETTINGS = ("GEMINI_API_KEY", "LLM_MODEL", "DEMO_PUBLIC", "QUESTIONS_PER_SESSION",
-            "DAILY_QUESTION_LIMIT")
+            "DAILY_QUESTION_LIMIT", "SEC_USER_AGENT", "LIVE_COMPANIES_PER_SESSION")
 
 
 def load_settings() -> None:
@@ -235,8 +236,30 @@ def show_answer(ans: Answer) -> None:
                    "SELECT, row limit) and ran on the cleaned data.")
 
 
+def demo_reason_for(provider: llm.Provider | None) -> str:
+    """Why the app is in demo mode (preset questions only), or '' when AI questions are allowed."""
+    st.session_state.setdefault("questions_used", 0)
+    return ("no AI key is configured" if provider is None else
+            f"you used all {env_int('QUESTIONS_PER_SESSION', DEFAULT_SESSION_LIMIT)} AI "
+            "questions for this session"
+            if st.session_state.questions_used >= env_int("QUESTIONS_PER_SESSION",
+                                                          DEFAULT_SESSION_LIMIT) else
+            "the daily AI question limit for this demo was reached"
+            if daily_limit().used >= daily_limit().limit else "")
+
+
+BUSINESS, FINANCE = "Business data", "Company research (US, lite)"
 st.title("AI Business and Finance Analyst")
 PUBLIC = is_public()
+mode = st.sidebar.radio("Mode", [BUSINESS, FINANCE], key="mode")
+if mode == FINANCE:
+    import finance_page
+
+    finance_page.render(ask, show_answer, provider_or_none(),
+                        demo_reason_for(provider_or_none()),
+                        env_int("QUESTIONS_PER_SESSION", DEFAULT_SESSION_LIMIT),
+                        lambda: daily_limit().try_use())
+    st.stop()
 if PUBLIC:
     st.warning("Public demo on a shared server. Uploaded files are processed in memory on shared "
                "infrastructure: do not upload private or sensitive data. Use the synthetic "
@@ -244,7 +267,7 @@ if PUBLIC:
 
 with st.sidebar:
     st.header("Data")
-    choice = st.radio("Source", [*SAMPLES, "Upload a file"])
+    choice = st.radio("Source", [*SAMPLES, "Upload a file"], key="source")
     if choice == "Upload a file":
         max_bytes, max_rows = limits()
         upload = st.file_uploader(
@@ -294,13 +317,8 @@ if "synthetic" in choice:
 digest = hashlib.sha256(data).hexdigest()[:16] + str(sheet)
 provider = provider_or_none()
 presets = load_presets().get(filename, []) if choice in SAMPLES else []
-st.session_state.setdefault("questions_used", 0)
 session_limit = env_int("QUESTIONS_PER_SESSION", DEFAULT_SESSION_LIMIT)
-demo_reason = ("no AI key is configured" if provider is None else
-               f"you used all {session_limit} AI questions for this session"
-               if st.session_state.questions_used >= session_limit else
-               "the daily AI question limit for this demo was reached"
-               if daily_limit().used >= daily_limit().limit else "")
+demo_reason = demo_reason_for(provider)
 
 with overview:
     c1, c2, c3, c4 = st.columns(4)

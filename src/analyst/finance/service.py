@@ -51,3 +51,23 @@ def get_company(ref: CompanyRef, client: EdgarClient | None) -> Company:
         return snap
     raise error or EdgarUnavailable(
         f"Live EDGAR access is off and there is no saved snapshot for {ref.ticker}.")
+
+
+def preset_questions(ticker: str) -> list[dict[str, str]]:
+    """Pre-validated questions (with SQL) about one company, used in demo mode."""
+    where = f"WHERE ticker = '{ticker}'"
+    qs = [("What was revenue in each fiscal year?",
+           f"SELECT fiscal_year, revenue FROM data {where} ORDER BY fiscal_year"),
+          ("What was net income in each fiscal year?",
+           f"SELECT fiscal_year, net_income FROM data {where} ORDER BY fiscal_year"),
+          ("How did the net margin change over the years?",
+           f"SELECT fiscal_year, net_margin_pct FROM data {where} ORDER BY fiscal_year"),
+          ("What was free cash flow in each fiscal year?",
+           f"SELECT fiscal_year, free_cash_flow FROM data {where} ORDER BY fiscal_year"),
+          ("In which fiscal year was revenue growth the highest?",
+           f"SELECT fiscal_year, revenue_growth_pct FROM data {where} "
+           "ORDER BY revenue_growth_pct DESC LIMIT 1"),
+          ("What was debt to equity in the latest fiscal year?",
+           f"SELECT fiscal_year, debt_to_equity FROM data {where} "
+           "ORDER BY fiscal_year DESC LIMIT 1")]
+    return [{"question": q, "sql": s} for q, s in qs]

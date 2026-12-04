@@ -16,7 +16,7 @@ TABS = ["Overview", "Cleaning report", "Columns", "KPIs", "Trends", "Anomalies",
 def run_app(source: str) -> AppTest:
     at = AppTest.from_file(APP, default_timeout=120)
     at.run()
-    at.radio[0].set_value(source).run()
+    at.radio(key="source").set_value(source).run()
     return at
 
 
@@ -127,7 +127,7 @@ def test_ask_tab_with_fake_ai(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(llm, "get_provider", lambda: llm.FakeProvider(respond))
     at = run_app("SaaS subscriptions (synthetic)")
-    at.radio[0].set_value("Retail sales (synthetic)").run()
+    at.radio(key="source").set_value("Retail sales (synthetic)").run()
     at.text_input[0].input("Revenue per category, please")
     next(b for b in at.button if b.label == "Ask").click().run()
     check_ok(at)

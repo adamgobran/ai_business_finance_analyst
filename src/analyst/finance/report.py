@@ -63,16 +63,16 @@ class Report:
     grounded: bool | None = None
 
 
-def _cell(v: float, kind: str) -> str:
+def cell_text(v: float, kind: str) -> str:
     if v is None or pd.isna(v):
         return "not reported" if kind in ("money", "eps") else "not meaningful"
     return {"money": money, "pct": pct, "eps": lambda x: f"${x:,.2f}"}.get(
         kind, lambda x: f"{x:,.2f}")(float(v))
 
 
-def _table(co: Company, rows: list[tuple[str, str, str]]) -> pd.DataFrame:
+def summary_table(co: Company, rows: list[tuple[str, str, str]]) -> pd.DataFrame:
     w = co.wide.sort_values("fiscal_year").tail(YEARS_SHOWN)
-    out = {f"FY{int(r.fiscal_year)}": [_cell(r[c], k) for c, _, k in rows]
+    out = {f"FY{int(r.fiscal_year)}": [cell_text(r[c], k) for c, _, k in rows]
            for _, r in w.iterrows()}
     return pd.DataFrame(out, index=[label for _, label, _ in rows]).rename_axis("Item")
 
@@ -136,18 +136,18 @@ def build_report(co: Company, peers: Comparison | None = None,
             f"Data: {SOURCE_NAME}, {state} on {co.fetched:%Y-%m-%d}"])]),
         ("Summary", [("p", text)]),
         (f"Financials, last {YEARS_SHOWN} fiscal years", [
-            ("table", _table(co, FIN_ROWS)),
+            ("table", summary_table(co, FIN_ROWS)),
             ("p", "Amounts in US dollars as reported. 'not reported' means the filing does not "
                   "contain the item; it was not estimated.")]),
         ("Ratios and trends", [
-            ("table", _table(co, RATIO_ROWS)),
+            ("table", summary_table(co, RATIO_ROWS)),
             ("list", [f"{m.name}: " + (pct(float(m.value)) if m.meaningful else
                                        f"not meaningful ({m.reason})")
                       for m in cagr_metrics(co)])])]
     if peers is not None:
         t = peers.table.copy()
         for col in t.columns:
-            t[col] = [_cell(v, "money" if lbl in ("Revenue", "Net income", "Free cash flow")
+            t[col] = [cell_text(v, "money" if lbl in ("Revenue", "Net income", "Free cash flow")
                             else "pct" if "%" in lbl else "x")
                       for lbl, v in t[col].items()]
         rep.sections.append((f"Peer comparison, FY{peers.years[-1]} (companies chosen by the "
